@@ -334,9 +334,11 @@ struct SportTrackerView: View {
     @ViewBuilder
     private func cellContent(for number: Int) -> some View {
         if SportTrackerCellCatalog.datedCellNumbers.contains(number) {
+            let showsStatus = model.isCurrentDatedLabel(in: number) || model.canMarkDatedLabel(in: number)
             datedLabelText(for: number)
                 .font(.title2)
-                .lineLimit(1)
+                .lineLimit(showsStatus ? 2 : 1)
+                .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.7)
         } else if let direction = SportTrackerCellCatalog.definition(for: number)?.legPalmDirection {
             VStack(spacing: 0) {
@@ -374,10 +376,10 @@ struct SportTrackerView: View {
         let date = model.datedLabelDate(in: cellNumber)
 
         if let date {
-            let text = Text(label + " " + Self.fiveLDateFormatter.string(from: date))
+            let datedLabel = label + " " + Self.fiveLDateFormatter.string(from: date)
             return model.isCurrentDatedLabel(in: cellNumber)
-                ? text.foregroundColor(.yellow)
-                : text
+                ? Text("today\n" + datedLabel).foregroundColor(Color(red: 0.55, green: 1.0, blue: 0.55))
+                : Text(datedLabel)
         }
 
         guard model.canMarkDatedLabel(in: cellNumber) else {
@@ -385,8 +387,8 @@ struct SportTrackerView: View {
         }
 
         let currentDate = Self.fiveLDateFormatter.string(from: Date())
-        return Text(label + " " + currentDate)
-            .foregroundColor(Color(red: 0.55, green: 1.0, blue: 0.55))
+        return Text("next\n" + label + " " + currentDate)
+            .foregroundColor(Color(white: 0.8))
     }
 
     private func columnColor(for column: Int, row: Int) -> Color {
