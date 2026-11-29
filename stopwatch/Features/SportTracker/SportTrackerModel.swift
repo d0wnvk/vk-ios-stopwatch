@@ -189,13 +189,21 @@ final class SportTrackerModel: ObservableObject {
     }
 
     func isCurrentDatedLabel(in cellNumber: Int) -> Bool {
+        isMarkedDatedLabel(in: cellNumber, stepsBeforeNext: 1)
+    }
+
+    func isPreviousDatedLabel(in cellNumber: Int) -> Bool {
+        isMarkedDatedLabel(in: cellNumber, stepsBeforeNext: 2)
+    }
+
+    private func isMarkedDatedLabel(in cellNumber: Int, stepsBeforeNext: Int) -> Bool {
         let sequence = SportTrackerCellCatalog.datedCellSequence
         let firstUnmarkedIndex = sequence.firstIndex(where: {
             datedLabelDate(in: $0) == nil
         }) ?? sequence.endIndex
 
-        guard firstUnmarkedIndex > sequence.startIndex else { return false }
-        return sequence[firstUnmarkedIndex - 1] == cellNumber
+        let markedIndex = firstUnmarkedIndex - stepsBeforeNext
+        return sequence.indices.contains(markedIndex) && sequence[markedIndex] == cellNumber
     }
 
     func playSoundIfNeeded(at now: Date) {

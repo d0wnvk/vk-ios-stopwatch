@@ -334,7 +334,9 @@ struct SportTrackerView: View {
     @ViewBuilder
     private func cellContent(for number: Int) -> some View {
         if SportTrackerCellCatalog.datedCellNumbers.contains(number) {
-            let showsStatus = model.isCurrentDatedLabel(in: number) || model.canMarkDatedLabel(in: number)
+            let showsStatus = model.isCurrentDatedLabel(in: number)
+                || model.isPreviousDatedLabel(in: number)
+                || model.canMarkDatedLabel(in: number)
             datedLabelText(for: number)
                 .font(.title2)
                 .lineLimit(showsStatus ? 2 : 1)
@@ -374,12 +376,18 @@ struct SportTrackerView: View {
     private func datedLabelText(for cellNumber: Int) -> Text {
         let label = SportTrackerCellCatalog.definition(for: cellNumber)?.datedLabel ?? ""
         let date = model.datedLabelDate(in: cellNumber)
+        let dimmedTextColor = Color(white: 0.8)
 
         if let date {
             let datedLabel = label + " " + Self.fiveLDateFormatter.string(from: date)
-            return model.isCurrentDatedLabel(in: cellNumber)
-                ? Text("today\n" + datedLabel).foregroundColor(Color(red: 0.55, green: 1.0, blue: 0.55))
-                : Text(datedLabel)
+            if model.isCurrentDatedLabel(in: cellNumber) {
+                return Text("today\n" + datedLabel)
+                    .foregroundColor(Color(red: 0.55, green: 1.0, blue: 0.55))
+            }
+            if model.isPreviousDatedLabel(in: cellNumber) {
+                return Text("past\n" + datedLabel)
+            }
+            return Text(datedLabel).foregroundColor(dimmedTextColor)
         }
 
         guard model.canMarkDatedLabel(in: cellNumber) else {
@@ -387,8 +395,8 @@ struct SportTrackerView: View {
         }
 
         let currentDate = Self.fiveLDateFormatter.string(from: Date())
-        return Text("next\n" + label + " " + currentDate)
-            .foregroundColor(Color(white: 0.8))
+        return Text("upcoming\n" + label + " " + currentDate)
+            .foregroundColor(dimmedTextColor)
     }
 
     private func columnColor(for column: Int, row: Int) -> Color {
