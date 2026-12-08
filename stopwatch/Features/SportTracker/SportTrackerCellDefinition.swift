@@ -94,7 +94,16 @@ enum SportTrackerCellCatalog {
             isTappable: true,
             previewImages: [.init(assetName: "middle-biceps-01", fileName: "middle-biceps-01.jpg")]
         ),
-        .init(number: 16, label: "z-гриф", isTappable: true),
+        .init(
+            number: 16,
+            label: "z-гриф кроссовер",
+            labelLines: ["z-гриф", "кроссовер"],
+            labelFontSize: 18.634,
+            isTappable: true,
+            previewImages: [
+                .init(assetName: "down-biceps-01", fileName: "down-biceps-01.png")
+            ]
+        ),
 
         .init(number: 17, label: "ноги, ладонь вниз", legPalmDirection: "вниз"),
         .init(

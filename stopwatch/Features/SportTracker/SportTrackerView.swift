@@ -534,28 +534,45 @@ private struct SoundIntervalControl: View {
 }
 
 private struct ResetTimerControl: View {
+    private static let holdDuration: TimeInterval = 1
+
     let title: String
     let startDate: Date?
     let timerColor: Color
     let onReset: () -> Void
 
+    @State private var holdProgress: CGFloat = 0
+
     var body: some View {
         VStack(spacing: 0) {
-            Button(action: onReset) {
-                Text(title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .lineLimit(1)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 4)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 4)
-                            .stroke(Color.red, lineWidth: 2)
+            Text(title)
+                .font(.system(size: 15, weight: .semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 4)
+                .background {
+                    GeometryReader { geometry in
+                        Rectangle()
+                            .fill(Color.red.opacity(0.45))
+                            .frame(width: geometry.size.width * holdProgress)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 4)
+                        .stroke(Color.red, lineWidth: 2)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onLongPressGesture(minimumDuration: Self.holdDuration) {
+                    onReset()
+                } onPressingChanged: { isPressing in
+                    withAnimation(isPressing ? .linear(duration: Self.holdDuration) : nil) {
+                        holdProgress = isPressing ? 1 : 0
+                    }
+                }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("Press and hold for one second")
 
             Divider()
 
