@@ -11,6 +11,7 @@ struct SportTrackerView: View {
     @StateObject private var model = SportTrackerModel()
     @StateObject private var volumeController = SystemVolumeController()
     @State private var activeExercisePreview: ExercisePreview?
+    @State private var activeResetHold: (title: String, startedAt: ContinuousClock.Instant)?
     @State private var areGridNumbersVisible = true
     @State private var selectedHeaderCell: Int?
 
@@ -122,7 +123,8 @@ struct SportTrackerView: View {
                                         title: "Reset",
                                         startDate: model.timerStartDate,
                                         timerColor: .yellow,
-                                        onReset: model.resetAll
+                                        onReset: model.resetAll,
+                                        onHoldChanged: resetHoldChanged
                                     )
                                 }
 
@@ -140,7 +142,8 @@ struct SportTrackerView: View {
                                         title: "Reset dates",
                                         startDate: model.independentTimerStartDate,
                                         timerColor: Color(red: 0.45, green: 0.9, blue: 1.0),
-                                        onReset: model.resetDatedLabels
+                                        onReset: model.resetDatedLabels,
+                                        onHoldChanged: resetHoldChanged
                                     )
                                 }
 
@@ -269,6 +272,25 @@ struct SportTrackerView: View {
                 .allowsHitTesting(false)
             }
         }
+        .overlay {
+            if let hold = activeResetHold {
+                TimelineView(.animation) { _ in
+                    let elapsed = hold.startedAt.duration(to: .now).components
+                    let seconds = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+
+                    Text(hold.title)
+                        .font(.title3.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 56)
+                        .modifier(ResetHoldProgress(progress: CGFloat(min(1, seconds / ResetHoldProgress.duration))))
+                        .background(backgroundColor, in: RoundedRectangle(cornerRadius: 4))
+                }
+                .frame(maxWidth: 320)
+                .padding(.horizontal, 24)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+        }
         .onReceive(soundTimer) { now in
             model.playSoundIfNeeded(at: now)
         }
@@ -282,7 +304,16 @@ struct SportTrackerView: View {
             )
         }
         .onDisappear {
+            activeResetHold = nil
             model.stopAudio()
+        }
+    }
+
+    private func resetHoldChanged(title: String, isHolding: Bool) {
+        if isHolding {
+            activeResetHold = (title, .now)
+        } else if activeResetHold?.title == title {
+            activeResetHold = nil
         }
     }
 
@@ -534,12 +565,11 @@ private struct SoundIntervalControl: View {
 }
 
 private struct ResetTimerControl: View {
-    private static let holdDuration: TimeInterval = 1
-
     let title: String
     let startDate: Date?
     let timerColor: Color
     let onReset: () -> Void
+    let onHoldChanged: (String, Bool) -> Void
 
     @State private var holdProgress: CGFloat = 0
 
@@ -550,26 +580,14 @@ private struct ResetTimerControl: View {
                 .lineLimit(1)
                 .padding(.horizontal, 4)
                 .padding(.vertical, 4)
-                .background {
-                    GeometryReader { geometry in
-                        Rectangle()
-                            .fill(Color.red.opacity(0.45))
-                            .frame(width: geometry.size.width * holdProgress)
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 4)
-                        .stroke(Color.red, lineWidth: 2)
-                }
+                .modifier(ResetHoldProgress(progress: holdProgress))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .onLongPressGesture(minimumDuration: Self.holdDuration) {
+                .onLongPressGesture(minimumDuration: ResetHoldProgress.duration) {
+                    updateHold(false)
                     onReset()
                 } onPressingChanged: { isPressing in
-                    withAnimation(isPressing ? .linear(duration: Self.holdDuration) : nil) {
-                        holdProgress = isPressing ? 1 : 0
-                    }
+                    updateHold(isPressing)
                 }
                 .accessibilityAddTraits(.isButton)
                 .accessibilityHint("Press and hold for one second")
@@ -589,10 +607,36 @@ private struct ResetTimerControl: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private func updateHold(_ isHolding: Bool) {
+        withAnimation(isHolding ? .linear(duration: ResetHoldProgress.duration) : nil) {
+            holdProgress = isHolding ? 1 : 0
+        }
+        onHoldChanged(title, isHolding)
+    }
+
     private static func timerText(at date: Date, since startDate: Date?) -> String {
         guard let startDate else { return "00:00" }
         let elapsedSeconds = max(0, Int(date.timeIntervalSince(startDate)))
         return String(format: "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60)
+    }
+}
+
+private struct ResetHoldProgress: ViewModifier {
+    static let duration: TimeInterval = 1
+    let progress: CGFloat
+
+    func body(content: Content) -> some View {
+        let outline = RoundedRectangle(cornerRadius: 4)
+        content
+            .background {
+                Rectangle()
+                    .fill(Color.red.opacity(0.45))
+                    .scaleEffect(x: progress, anchor: .leading)
+                    .clipShape(outline)
+            }
+            .overlay {
+                outline.stroke(Color.red, lineWidth: 2)
+            }
     }
 }
 
