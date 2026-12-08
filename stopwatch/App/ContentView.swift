@@ -9,11 +9,12 @@ struct ContentView: View {
     @State private var isAppTabBarVisible = true
     @State private var provisioningTimeRemaining = ProvisioningCountdown.text()
     @State private var detailedProvisioningTimeRemaining = ProvisioningCountdown.text(
-        includesMinutes: true
+        includesMinutes: true,
+        showsExpirationSign: true
     )
 
     private let provisioningRefreshTimer = Timer.publish(
-        every: 60,
+        every: 1,
         on: .main,
         in: .common
     ).autoconnect()
@@ -70,7 +71,9 @@ struct ContentView: View {
                 AppTabBar(
                     selection: $selectedTab,
                     showPhotoExport: $showPhotoExport,
-                    cellSevenTime: detailedProvisioningTimeRemaining
+                    cellSevenTime: detailedProvisioningTimeRemaining.hasPrefix("+")
+                        ? String(detailedProvisioningTimeRemaining.dropFirst())
+                        : detailedProvisioningTimeRemaining
                 )
             }
         }
@@ -78,7 +81,8 @@ struct ContentView: View {
             provisioningTimeRemaining = ProvisioningCountdown.text(at: date)
             detailedProvisioningTimeRemaining = ProvisioningCountdown.text(
                 at: date,
-                includesMinutes: true
+                includesMinutes: true,
+                showsExpirationSign: true
             )
         }
         .onAppear {
@@ -234,19 +238,25 @@ private enum ProvisioningCountdown {
         return ISO8601DateFormatter().date(from: dateString)
     }()
 
-    static func text(at date: Date = .now, includesMinutes: Bool = false) -> String {
+    static func text(
+        at date: Date = .now,
+        includesMinutes: Bool = false,
+        showsExpirationSign: Bool = false
+    ) -> String {
         guard let expirationDate else {
             return includesMinutes ? "--:--:--" : "--.--.--"
         }
 
-        let displayedSeconds = abs(Int(expirationDate.timeIntervalSince(date)))
+        let remaining = expirationDate.timeIntervalSince(date)
+        let displayedSeconds = abs(Int(remaining))
+        let sign = showsExpirationSign && remaining < 0 ? "+" : ""
         let days = displayedSeconds / 86_400
         let hours = (displayedSeconds % 86_400) / 3_600
         if includesMinutes {
             let minutes = (displayedSeconds % 3_600) / 60
-            return String(format: "%d:%02d:%02d", days, hours, minutes)
+            return sign + String(format: "%d:%02d:%02d", days, hours, minutes)
         }
         let minutes = (displayedSeconds % 3_600) / 60
-        return String(format: "%d.%02d.%02d", days, hours, minutes)
+        return sign + String(format: "%d.%02d.%02d", days, hours, minutes)
     }
 }

@@ -646,6 +646,10 @@ private struct VolumeProvisioningControl: View {
     let provisioningTimeRemaining: String
     let onToggle: () -> Void
 
+    private var isProvisioningExpired: Bool {
+        provisioningTimeRemaining.hasPrefix("+")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             Button(action: onToggle) {
@@ -680,9 +684,17 @@ private struct VolumeProvisioningControl: View {
                 .font(.system(size: 21.02, weight: .semibold, design: .monospaced))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-                .foregroundStyle(Color(red: 1.0, green: 0.65, blue: 0.82))
+                .foregroundStyle(
+                    isProvisioningExpired
+                        ? Color(red: 0.26, green: 0.45, blue: 0.76)
+                        : Color(red: 1.0, green: 0.65, blue: 0.82)
+                )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel("App time remaining, \(provisioningTimeRemaining)")
+                .accessibilityLabel(
+                    isProvisioningExpired
+                        ? "Time since app provisioning expired, \(provisioningTimeRemaining)"
+                        : "App time remaining, \(provisioningTimeRemaining)"
+                )
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
