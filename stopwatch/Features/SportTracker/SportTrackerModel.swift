@@ -64,10 +64,12 @@ final class SportTrackerModel: ObservableObject {
 
     init(
         persistenceEnabled: Bool = true,
-        notificationSchedulingEnabled: Bool = true
+        notificationSchedulingEnabled: Bool = true,
+        initialDatedState: SportTrackerDatedState = SportTrackerDatedState()
     ) {
         self.persistenceEnabled = persistenceEnabled
         self.notificationSchedulingEnabled = notificationSchedulingEnabled
+        datedState = initialDatedState
 
         guard persistenceEnabled else { return }
         guard let saved = PersistentAppState.load(SavedState.self, forKey: "sport-tracker")

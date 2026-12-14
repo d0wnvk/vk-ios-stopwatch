@@ -108,6 +108,33 @@ final class SportTrackerModelTests: XCTestCase {
         XCTAssertEqual(model.datedLabelStatus(in: 29, on: thirdDay), .past)
     }
 
+    func testLegacySameDayMarksKeepCell29ActiveAndCell26Inactive() throws {
+        let calendar = Calendar.current
+        let savedDate = Date(timeIntervalSince1970: 2_000)
+        let today = try XCTUnwrap(calendar.date(byAdding: .day, value: 3, to: savedDate))
+        var state = SportTrackerDatedState()
+        state[.fiveL25] = savedDate
+        state[.fiveL29] = savedDate
+        let model = SportTrackerModel(
+            persistenceEnabled: false,
+            notificationSchedulingEnabled: false,
+            initialDatedState: state
+        )
+
+        XCTAssertEqual(model.datedLabelStatus(in: 25, on: today), .past)
+        XCTAssertEqual(model.datedLabelStatus(in: 29, on: today), .today)
+        XCTAssertEqual(model.datedLabelStatus(in: 26, on: today), .unmarked)
+        model.toggleDatedLabel(in: 26, at: today)
+        XCTAssertEqual(model.datedState, state)
+
+        model.toggleDatedLabel(in: 29, at: today)
+        XCTAssertEqual(model.datedLabelStatus(in: 29, on: today), .markedToday)
+        XCTAssertEqual(model.datedState[.fiveL29], today)
+        model.toggleDatedLabel(in: 29, at: today)
+        XCTAssertEqual(model.datedLabelStatus(in: 29, on: today), .today)
+        XCTAssertEqual(model.datedLabelStatus(in: 26, on: today), .unmarked)
+    }
+
     func testResetAllPreservesDatedCellsButClearsWorkoutState() {
         let model = makeModel()
         let date = Date(timeIntervalSince1970: 2_000)
