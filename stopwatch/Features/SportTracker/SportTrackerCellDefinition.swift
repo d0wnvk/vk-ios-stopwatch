@@ -17,6 +17,7 @@ struct SportTrackerCellDefinition {
         labelFontSize: Double? = nil,
         isTappable: Bool = false,
         previewImages: [ExercisePreviewImage] = [],
+        previewVideoURL: URL? = nil,
         datedLabel: String? = nil,
         legPalmDirection: String? = nil
     ) {
@@ -25,7 +26,10 @@ struct SportTrackerCellDefinition {
         self.labelLines = labelLines ?? (label.isEmpty ? [] : [label])
         self.labelFontSize = labelFontSize
         self.isTappable = isTappable
-        exercisePreview = previewImages.isEmpty ? nil : ExercisePreview(images: previewImages)
+        exercisePreview = previewImages.isEmpty ? nil : ExercisePreview(
+            images: previewImages,
+            videoURL: previewVideoURL
+        )
         self.datedLabel = datedLabel
         self.legPalmDirection = legPalmDirection
     }
@@ -33,6 +37,7 @@ struct SportTrackerCellDefinition {
 
 struct ExercisePreview {
     let images: [ExercisePreviewImage]
+    let videoURL: URL?
 }
 
 struct ExercisePreviewImage: Identifiable {
@@ -140,7 +145,8 @@ enum SportTrackerCellCatalog {
             labelLines: ["сводящие,", "не тол-", "кающие"],
             labelFontSize: 18.634,
             isTappable: true,
-            previewImages: [.init(assetName: "grud-middle", fileName: "grud-middle.JPG")]
+            previewImages: [.init(assetName: "grud-middle", fileName: "grud-middle.JPG")],
+            previewVideoURL: URL(string: "https://www.youtube.com/shorts/JBlOvKC198g")
         ),
         .init(
             number: 40,

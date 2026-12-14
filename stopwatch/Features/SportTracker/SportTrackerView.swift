@@ -11,6 +11,7 @@ struct SportTrackerView: View {
     @StateObject private var model = SportTrackerModel()
     @StateObject private var volumeController = SystemVolumeController()
     @State private var activeExercisePreview: ExercisePreview?
+    @State private var isExercisePreviewInteractive = false
     @State private var activeResetHold: (title: String, startedAt: ContinuousClock.Instant)?
     @State private var areGridNumbersVisible = true
     @State private var selectedHeaderCell: Int?
@@ -61,7 +62,8 @@ struct SportTrackerView: View {
                                         flashTrigger: model.flashingCells[cellNumber],
                                         onTap: { model.incrementCounter(for: cellNumber) },
                                         onHoldChanged: { preview, isHolding in
-                                            activeExercisePreview = isHolding ? preview : nil
+                                            activeExercisePreview = isHolding || preview.videoURL != nil ? preview : nil
+                                            isExercisePreviewInteractive = !isHolding && preview.videoURL != nil
                                         }
                                     ) {
                                         cellContent(for: cellNumber)
@@ -251,8 +253,11 @@ struct SportTrackerView: View {
         .foregroundStyle(.white)
         .overlay {
             if let preview = activeExercisePreview {
-                ZStack {
+                ZStack(alignment: .topTrailing) {
                     Color.black.opacity(0.65)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: closeExercisePreview)
+                        .accessibilityHidden(true)
 
                     HStack(spacing: 12) {
                         ForEach(preview.images) { previewImage in
@@ -261,17 +266,46 @@ struct SportTrackerView: View {
                                     .font(.headline)
                                     .foregroundStyle(.white)
 
-                                Image(previewImage.assetName)
-                                    .resizable()
-                                    .scaledToFit()
-                                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                if let videoURL = preview.videoURL {
+                                    Link(destination: videoURL) {
+                                        exercisePreviewImage(previewImage)
+                                            .overlay(alignment: .bottomTrailing) {
+                                                Label("YouTube", systemImage: "play.fill")
+                                                    .font(.subheadline.weight(.semibold))
+                                                    .padding(8)
+                                                    .background(.black.opacity(0.75), in: Capsule())
+                                                    .padding(8)
+                                            }
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Открыть видео на YouTube")
+                                } else {
+                                    exercisePreviewImage(previewImage)
+                                }
                             }
                             .frame(maxWidth: .infinity)
                         }
                     }
                     .padding(20)
+                    .padding(.top, preview.videoURL == nil ? 0 : 44)
+
+                    if preview.videoURL != nil {
+                        Button(action: closeExercisePreview) {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(.red)
+                                .frame(width: 44, height: 44)
+                                .background(.black.opacity(0.75), in: Circle())
+                                .contentShape(Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Закрыть картинку")
+                        .padding(12)
+                    }
                 }
-                .allowsHitTesting(false)
+                .allowsHitTesting(isExercisePreviewInteractive)
+                .accessibilityHidden(!isExercisePreviewInteractive)
             }
         }
         .overlay {
@@ -326,6 +360,18 @@ struct SportTrackerView: View {
         } else if activeResetHold?.title == title {
             activeResetHold = nil
         }
+    }
+
+    private func closeExercisePreview() {
+        activeExercisePreview = nil
+        isExercisePreviewInteractive = false
+    }
+
+    private func exercisePreviewImage(_ previewImage: ExercisePreviewImage) -> some View {
+        Image(previewImage.assetName)
+            .resizable()
+            .scaledToFit()
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func exercisePreview(for cellNumber: Int) -> ExercisePreview? {
