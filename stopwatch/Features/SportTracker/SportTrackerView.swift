@@ -14,6 +14,7 @@ struct SportTrackerView: View {
     @State private var activeResetHold: (title: String, startedAt: ContinuousClock.Instant)?
     @State private var areGridNumbersVisible = true
     @State private var selectedHeaderCell: Int?
+    @State private var currentDay = Calendar.current.startOfDay(for: Date())
 
     private static let fiveLDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -68,14 +69,15 @@ struct SportTrackerView: View {
                                 }
 
                                 if SportTrackerCellCatalog.datedCellNumbers.contains(cellNumber) {
+                                    let status = model.datedLabelStatus(in: cellNumber, on: currentDay)
                                     Button {
-                                        model.markDatedLabel(in: cellNumber)
+                                        model.toggleDatedLabel(in: cellNumber)
                                     } label: {
                                         Color.clear
                                             .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
-                                    .disabled(!model.canMarkDatedLabel(in: cellNumber))
+                                    .disabled(status != .today && status != .markedToday)
                                 }
 
                                 if !(2...4 ~= cellNumber)
@@ -291,7 +293,9 @@ struct SportTrackerView: View {
                 .accessibilityHidden(true)
             }
         }
+        .onAppear { updateCurrentDay(at: Date()) }
         .onReceive(soundTimer) { now in
+            updateCurrentDay(at: now)
             model.playSoundIfNeeded(at: now)
         }
         .onReceive(volumeTimer) { _ in
@@ -306,6 +310,13 @@ struct SportTrackerView: View {
         .onDisappear {
             activeResetHold = nil
             model.stopAudio()
+        }
+    }
+
+    private func updateCurrentDay(at date: Date) {
+        let day = Calendar.current.startOfDay(for: date)
+        if currentDay != day {
+            currentDay = day
         }
     }
 
@@ -365,10 +376,9 @@ struct SportTrackerView: View {
     @ViewBuilder
     private func cellContent(for number: Int) -> some View {
         if SportTrackerCellCatalog.datedCellNumbers.contains(number) {
-            let showsStatus = model.isCurrentDatedLabel(in: number)
-                || model.isPreviousDatedLabel(in: number)
-                || model.canMarkDatedLabel(in: number)
-            datedLabelText(for: number)
+            let status = model.datedLabelStatus(in: number, on: currentDay)
+            let showsStatus = status == .today || status == .markedToday || status == .past
+            datedLabelText(for: number, status: status)
                 .font(.title2)
                 .lineLimit(showsStatus ? 2 : 1)
                 .multilineTextAlignment(.center)
@@ -404,30 +414,27 @@ struct SportTrackerView: View {
         }
     }
 
-    private func datedLabelText(for cellNumber: Int) -> Text {
+    private func datedLabelText(
+        for cellNumber: Int,
+        status: SportTrackerModel.DatedLabelStatus
+    ) -> Text {
         let label = SportTrackerCellCatalog.definition(for: cellNumber)?.datedLabel ?? ""
-        let date = model.datedLabelDate(in: cellNumber)
-        let dimmedTextColor = Color(white: 0.8)
+        let date = status == .today ? currentDay : model.datedLabelDate(in: cellNumber) ?? currentDay
+        let datedLabel = label + " " + Self.fiveLDateFormatter.string(from: date)
 
-        if let date {
-            let datedLabel = label + " " + Self.fiveLDateFormatter.string(from: date)
-            if model.isCurrentDatedLabel(in: cellNumber) {
-                return Text("today\n" + datedLabel)
-                    .foregroundColor(Color(red: 0.55, green: 1.0, blue: 0.55))
-            }
-            if model.isPreviousDatedLabel(in: cellNumber) {
-                return Text("past\n" + datedLabel)
-            }
-            return Text(datedLabel).foregroundColor(dimmedTextColor)
-        }
-
-        guard model.canMarkDatedLabel(in: cellNumber) else {
+        switch status {
+        case .today:
+            return Text("today\n" + datedLabel)
+                .foregroundColor(Color(red: 0.55, green: 1.0, blue: 0.55))
+        case .markedToday:
+            return Text("today\n" + datedLabel).foregroundColor(.yellow)
+        case .past:
+            return Text("past\n" + datedLabel)
+        case .historical:
+            return Text(datedLabel).foregroundColor(Color(white: 0.8))
+        case .unmarked:
             return Text(label)
         }
-
-        let currentDate = Self.fiveLDateFormatter.string(from: Date())
-        return Text("upcoming\n" + label + " " + currentDate)
-            .foregroundColor(dimmedTextColor)
     }
 
     private func columnColor(for column: Int, row: Int) -> Color {

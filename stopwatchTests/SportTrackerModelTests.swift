@@ -76,26 +76,42 @@ final class SportTrackerModelTests: XCTestCase {
         XCTAssertEqual(model.soundIntervalMinutes, 1)
     }
 
-    func testDatedCellsMustBeMarkedInSequence() {
+    func testDatedCellsToggleAndAdvanceOnTheNextCalendarDay() throws {
         let model = makeModel()
-        let date = Date(timeIntervalSince1970: 2_000)
+        let calendar = Calendar.current
+        let day = calendar.startOfDay(for: Date(timeIntervalSince1970: 2_000))
+        let nextDay = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: day))
+        let beforeMidnight = nextDay.addingTimeInterval(-1)
 
-        XCTAssertTrue(model.canMarkDatedLabel(in: 25))
-        XCTAssertFalse(model.canMarkDatedLabel(in: 29))
-
-        model.markDatedLabel(in: 29, at: date)
+        XCTAssertEqual(model.datedLabelStatus(in: 25, on: day), .today)
+        model.toggleDatedLabel(in: 29, at: day)
         XCTAssertNil(model.datedState[.fiveL29])
 
-        model.markDatedLabel(in: 25, at: date)
-        XCTAssertEqual(model.datedState[.fiveL25], date)
-        XCTAssertTrue(model.canMarkDatedLabel(in: 29))
-        XCTAssertTrue(model.isCurrentDatedLabel(in: 25))
+        model.toggleDatedLabel(in: 25, at: beforeMidnight)
+        XCTAssertEqual(model.datedState[.fiveL25], beforeMidnight)
+        XCTAssertEqual(model.datedLabelStatus(in: 25, on: beforeMidnight), .markedToday)
+        XCTAssertEqual(model.datedLabelStatus(in: 29, on: beforeMidnight), .unmarked)
+
+        model.toggleDatedLabel(in: 25, at: beforeMidnight)
+        XCTAssertNil(model.datedState[.fiveL25])
+        XCTAssertEqual(model.datedLabelStatus(in: 25, on: beforeMidnight), .today)
+        model.toggleDatedLabel(in: 25, at: beforeMidnight)
+
+        XCTAssertEqual(model.datedLabelStatus(in: 25, on: nextDay), .past)
+        XCTAssertEqual(model.datedLabelStatus(in: 29, on: nextDay), .today)
+        model.toggleDatedLabel(in: 25, at: nextDay)
+        XCTAssertEqual(model.datedState[.fiveL25], beforeMidnight)
+
+        model.toggleDatedLabel(in: 29, at: nextDay)
+        let thirdDay = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: nextDay))
+        XCTAssertEqual(model.datedLabelStatus(in: 25, on: thirdDay), .past)
+        XCTAssertEqual(model.datedLabelStatus(in: 29, on: thirdDay), .past)
     }
 
     func testResetAllPreservesDatedCellsButClearsWorkoutState() {
         let model = makeModel()
         let date = Date(timeIntervalSince1970: 2_000)
-        model.markDatedLabel(in: 25, at: date)
+        model.toggleDatedLabel(in: 25, at: date)
         model.incrementCounter(for: 10, at: date)
 
         model.resetAll()
@@ -109,12 +125,12 @@ final class SportTrackerModelTests: XCTestCase {
 
     func testResetDatedLabelsClearsDates() {
         let model = makeModel()
-        model.markDatedLabel(in: 25, at: Date(timeIntervalSince1970: 2_000))
+        model.toggleDatedLabel(in: 25, at: Date(timeIntervalSince1970: 2_000))
 
         model.resetDatedLabels()
 
         XCTAssertNil(model.datedState[.fiveL25])
-        XCTAssertTrue(model.canMarkDatedLabel(in: 25))
+        XCTAssertEqual(model.datedLabelStatus(in: 25, on: Date()), .today)
     }
 
     func testDatedStateCodableRoundTrip() throws {

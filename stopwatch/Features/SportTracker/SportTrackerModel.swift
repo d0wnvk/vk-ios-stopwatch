@@ -168,12 +168,21 @@ final class SportTrackerModel: ObservableObject {
         saveState()
     }
 
-    func markDatedLabel(in cellNumber: Int, at date: Date = Date()) {
-        guard canMarkDatedLabel(in: cellNumber),
-              let cell = SportTrackerDatedCell(rawValue: cellNumber)
-        else { return }
+    enum DatedLabelStatus {
+        case unmarked, today, markedToday, past, historical
+    }
 
-        datedState[cell] = date
+    func toggleDatedLabel(in cellNumber: Int, at date: Date = Date()) {
+        guard let cell = SportTrackerDatedCell(rawValue: cellNumber) else { return }
+
+        switch datedLabelStatus(in: cellNumber, on: date) {
+        case .today:
+            datedState[cell] = date
+        case .markedToday:
+            datedState[cell] = nil
+        default:
+            return
+        }
         saveState()
     }
 
@@ -182,28 +191,53 @@ final class SportTrackerModel: ObservableObject {
         return datedState[cell]
     }
 
-    func canMarkDatedLabel(in cellNumber: Int) -> Bool {
-        SportTrackerCellCatalog.datedCellSequence.first(where: {
-            datedLabelDate(in: $0) == nil
-        }) == cellNumber
-    }
-
-    func isCurrentDatedLabel(in cellNumber: Int) -> Bool {
-        isMarkedDatedLabel(in: cellNumber, stepsBeforeNext: 1)
-    }
-
-    func isPreviousDatedLabel(in cellNumber: Int) -> Bool {
-        isMarkedDatedLabel(in: cellNumber, stepsBeforeNext: 2)
-    }
-
-    private func isMarkedDatedLabel(in cellNumber: Int, stepsBeforeNext: Int) -> Bool {
+    func datedLabelStatus(in cellNumber: Int, on date: Date) -> DatedLabelStatus {
+        let calendar = Calendar.current
         let sequence = SportTrackerCellCatalog.datedCellSequence
-        let firstUnmarkedIndex = sequence.firstIndex(where: {
-            datedLabelDate(in: $0) == nil
-        }) ?? sequence.endIndex
+        let marked = sequence.prefix { datedLabelDate(in: $0) != nil }
 
-        let markedIndex = firstUnmarkedIndex - stepsBeforeNext
-        return sequence.indices.contains(markedIndex) && sequence[markedIndex] == cellNumber
+        // Older builds allowed consecutive cells to be marked on the same day.
+        // Let the user confirm the latest of those marks before advancing.
+        let pending = pendingLegacyDatedLabel(in: marked, on: date, calendar: calendar)
+        if pending == cellNumber {
+            return .today
+        }
+
+        let markedToday = marked.last.flatMap { number in
+            datedLabelDate(in: number).flatMap {
+                calendar.isDate($0, inSameDayAs: date) ? number : nil
+            }
+        }
+        if markedToday == cellNumber {
+            return .markedToday
+        }
+
+        if let savedDate = datedLabelDate(in: cellNumber) {
+            return calendar.compare(savedDate, to: date, toGranularity: .day) == .orderedAscending
+                ? .past
+                : .historical
+        }
+
+        if pending == nil, markedToday == nil, sequence.dropFirst(marked.count).first == cellNumber {
+            return .today
+        }
+        return .unmarked
+    }
+
+    private func pendingLegacyDatedLabel(
+        in marked: ArraySlice<Int>,
+        on date: Date,
+        calendar: Calendar
+    ) -> Int? {
+        guard let latest = marked.last,
+              let previous = marked.dropLast().last,
+              let latestDate = datedLabelDate(in: latest),
+              let previousDate = datedLabelDate(in: previous),
+              calendar.isDate(latestDate, inSameDayAs: previousDate),
+              calendar.compare(latestDate, to: date, toGranularity: .day) == .orderedAscending
+        else { return nil }
+
+        return latest
     }
 
     func playSoundIfNeeded(at now: Date) {
