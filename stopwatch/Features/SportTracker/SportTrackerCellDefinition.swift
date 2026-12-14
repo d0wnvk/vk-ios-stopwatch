@@ -145,7 +145,7 @@ enum SportTrackerCellCatalog {
             labelLines: ["сводящие,", "не тол-", "кающие"],
             labelFontSize: 18.634,
             isTappable: true,
-            previewImages: [.init(assetName: "grud-middle", fileName: "grud-middle.JPG")],
+            previewImages: [.init(assetName: "grud-middle", fileName: "grud-middle-01.jpg")],
             previewVideoURL: URL(string: "https://www.youtube.com/shorts/JBlOvKC198g")
         ),
         .init(
