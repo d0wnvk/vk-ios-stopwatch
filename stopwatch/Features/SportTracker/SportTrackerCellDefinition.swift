@@ -107,7 +107,8 @@ enum SportTrackerCellCatalog {
             isTappable: true,
             previewImages: [
                 .init(assetName: "down-biceps-01", fileName: "down-biceps-01.png")
-            ]
+            ],
+            previewVideoURL: URL(string: "https://www.youtube.com/shorts/CIjuZ_c3MIM")
         ),
 
         .init(number: 17, label: "ноги, ладонь вниз", legPalmDirection: "вниз"),
